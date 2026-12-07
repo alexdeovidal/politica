@@ -30,7 +30,7 @@ export default async function NewsArticlePage({params}:Params){
   const articleSchema={
     "@context":"https://schema.org","@type":"NewsArticle","@id":`${articleUrl}#article`,
     url:articleUrl,mainEntityOfPage:articleUrl,headline:article.title,description:article.summary,
-    datePublished:article.publishedAt,inLanguage:"pt-BR",articleSection:article.category,
+    datePublished:article.publishedAt,dateModified:article.updatedAt??article.publishedAt,inLanguage:"pt-BR",articleSection:article.category,
     author:{"@type":"Organization",name:"Politica007",url:PUBLIC_SITE_URL},
     publisher:{"@type":"Organization","@id":`${PUBLIC_SITE_URL}/#organization`,name:"Politica007",url:PUBLIC_SITE_URL},
     image:[`${PUBLIC_SITE_URL}/api/share?${new URLSearchParams({path:`/news/${day}/${slug}`})}`],
@@ -46,7 +46,8 @@ export default async function NewsArticlePage({params}:Params){
       {article.slug!==OPENING_NEWS_SLUG&&<NewsArticleImage day={day} article={article} priority/>}
       <h1>{article.title}</h1>
       <p className="news-article__summary">{article.summary}</p>
-      <div className="news-article__byline"><span>Matéria automatizada do Politica007</span><Link href={`/politico/${article.personId}`}>Ver ficha de {article.personName}<ArrowUpRight size={14}/></Link></div>
+      <div className="news-article__byline"><span>Matéria automatizada do Politica007</span><Link href={article.subjectHref??`/politico/${article.personId}`}>{article.subjectHref?"Ver contas de":"Ver ficha de"} {article.personName}<ArrowUpRight size={14}/></Link></div>
+      {article.updatedAt&&<p>Conferência atualizada em {new Date(article.updatedAt).toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"})}.</p>}
       <div className="news-article__body">{article.body.map((paragraph,index)=><p key={index}>{paragraph}</p>)}</div>
       {article.marketComparisons?.length?<section className="news-article__market"><div className="news-article__market-heading"><Store size={18}/><div><h2>Referências de preço em fornecedores</h2><p>Preços publicados em páginas comerciais para dar contexto. São produtos e condições diferentes, não cotações da campanha.</p></div></div><div className="news-article__market-grid">{article.marketComparisons.map((item,index)=><article className="news-article__market-card" key={`${item.supplier}-${index}`}><span>{item.supplier} · consultado em {new Date(`${item.checkedAt}T12:00:00-03:00`).toLocaleDateString("pt-BR")}</span><h3>{item.product}</h3><strong>{item.price}<small> / {item.unit}</small></strong><p>{item.note}</p><a href={item.url} target="_blank" rel="noopener noreferrer">Ver anúncio e condições <ExternalLink size={14}/></a></article>)}</div><p className="news-article__market-caveat">Anúncios podem mudar e não comprovam equivalência de quantidade, qualidade, acabamento, prazo, entrega ou serviço. Sem uma unidade e especificações comparáveis no registro eleitoral, não é possível calcular sobrepreço nem concluir irregularidade a partir destes valores.</p></section>:null}
       <div className="news-article__facts"><h2>Dados em destaque</h2>{article.highlights.map((fact,index)=><div className="news-article__fact" key={`${fact.label}-${index}`}><span>{fact.label}</span><strong>{fact.value}</strong><small>{fact.detail}</small></div>)}</div>

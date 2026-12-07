@@ -14,7 +14,7 @@ export function NewsArticleCard({article,day,index}:{article:DailyNewsArticle;da
     <h2><Link href={href}>{article.title}</Link></h2>
     <p className="news-card__summary">{article.summary}</p>
     <div className="news-card__fact"><span>{article.highlights[0]?.label}</span><strong>{article.highlights[0]?.value}</strong><small>{article.highlights[0]?.detail}</small></div>
-    <div className="news-card__footer"><Link href={`/politico/${article.personId}`}>{article.personName}<ArrowUpRight size={14}/></Link><Link className="news-card__read" href={href}>Ler matéria <ArrowUpRight size={15}/></Link></div>
+    <div className="news-card__footer"><Link href={article.subjectHref??`/politico/${article.personId}`}>{article.personName}<ArrowUpRight size={14}/></Link><Link className="news-card__read" href={href}>Ler matéria <ArrowUpRight size={15}/></Link></div>
   </article>;
 }
 

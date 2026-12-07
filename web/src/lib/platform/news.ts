@@ -6,7 +6,7 @@ export type NewsSource={label:string;url:string};
 export type NewsHighlight={label:string;value:string;detail:string};
 export type NewsMarketComparison={supplier:string;product:string;price:string;unit:string;note:string;checkedAt:string;url:string};
 export type DailyNewsArticle={
-  slug:string;personId:number;personName:string;title:string;summary:string;category:string;
+  slug:string;personId:number|null;personName:string;subjectHref?:string;updatedAt?:string;fiscalStatus?:string;title:string;summary:string;category:string;
   publishedAt:string;body:string[];highlights:NewsHighlight[];sources:NewsSource[];marketComparisons?:NewsMarketComparison[];
 };
 export type DailyNewsFeed={day:string;generatedAt:string|null;trackedProfiles:number;articles:DailyNewsArticle[]};
@@ -162,7 +162,7 @@ function readStored(row:{day:string;payload:string;generated_at:string;tracked_p
   }catch{return null;}
 }
 
-export async function getDailyNews(day=saoPauloDay()):Promise<DailyNewsFeed>{
+async function getEditorialNews(day:string):Promise<DailyNewsFeed>{
   const store=platformStore();
   const stored=store.prepare("SELECT day,payload,generated_at,(SELECT count(DISTINCT person_id) FROM candidate_profile_access_daily WHERE day>=? AND day<=?) AS tracked_profiles FROM daily_news WHERE day=?").get(daysBefore(day,29),day,day) as {day:string;payload:string;generated_at:string;tracked_profiles:number}|undefined;
   if(stored)return readStored(stored)!;
@@ -192,6 +192,18 @@ export async function getDailyNews(day=saoPauloDay()):Promise<DailyNewsFeed>{
   return readStored(final)!;
 }
 
+export async function getDailyNews(day=saoPauloDay()):Promise<DailyNewsFeed>{
+  const rows=platformStore().prepare("SELECT payload FROM fiscal_news WHERE day=? ORDER BY published_at DESC,slug").all(day) as {payload:string}[];
+  const fiscal=rows.map(row=>JSON.parse(row.payload) as DailyNewsArticle);
+  const feed=await getEditorialNews(day);
+  return {...feed,generatedAt:feed.generatedAt??fiscal[0]?.publishedAt??null,articles:[...fiscal,...feed.articles]};
+}
+
+export function getRecentFiscalNews(limit:number):Array<{day:string;article:DailyNewsArticle}>{
+  const rows=platformStore().prepare("SELECT day,payload FROM fiscal_news WHERE json_extract(payload,'$.fiscalStatus') IS NULL ORDER BY published_at DESC,slug LIMIT ?").all(limit) as {day:string;payload:string}[];
+  return rows.map(row=>({day:row.day,article:JSON.parse(row.payload) as DailyNewsArticle}));
+}
+
 export async function getDailyNewsEdition(day:string):Promise<DailyNewsFeed|null>{
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return null;
   const timestamp=Date.parse(`${day}T12:00:00Z`);
@@ -203,12 +215,24 @@ export function getPreviousNewsEditionDay(day=saoPauloDay()):string{return daysB
 
 export function getDailyNewsArchive(before=saoPauloDay(),limit=14):DailyNewsArchiveEntry[]{
   const boundedLimit=Number.isSafeInteger(limit)?Math.max(1,Math.min(limit,60)):14;
-  const rows=platformStore().prepare("SELECT day,payload,generated_at FROM daily_news WHERE day<? ORDER BY day DESC LIMIT ?").all(before,boundedLimit) as Array<{day:string;payload:string;generated_at:string}>;
-  return rows.flatMap(row=>{try{return [{day:row.day,generatedAt:row.generated_at,articleCount:(JSON.parse(row.payload) as DailyNewsArticle[]).length}];}catch{return [];}});
+  const rows=platformStore().prepare(`WITH days AS (
+    SELECT day FROM daily_news WHERE day < ? AND payload <> '[]'
+    UNION SELECT day FROM fiscal_news WHERE day < ?
+  )
+  SELECT days.day,coalesce(n.generated_at,(SELECT min(published_at) FROM fiscal_news WHERE day=days.day)) AS generatedAt,
+    coalesce(json_array_length(n.payload),0)+(SELECT count(*) FROM fiscal_news WHERE day=days.day) AS articleCount
+  FROM days LEFT JOIN daily_news n ON n.day=days.day ORDER BY days.day DESC LIMIT ?`)
+    .all(before,before,boundedLimit) as DailyNewsArchiveEntry[];
+  return rows;
 }
 
 export const getStoredNewsArticle=cache((day:string,slug:string):DailyNewsArticle|null=>{
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!/^p\d+(-[a-z0-9-]+)?$/.test(slug))return null;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return null;
+  if(/^fiscal-\d{7}-\d{4}$/.test(slug)){
+    const fiscal=platformStore().prepare("SELECT payload FROM fiscal_news WHERE day=? AND slug=?").get(day,slug) as {payload:string}|undefined;
+    return fiscal?JSON.parse(fiscal.payload) as DailyNewsArticle:null;
+  }
+  if(!/^p\d+(-[a-z0-9-]+)?$/.test(slug))return null;
   const row=platformStore().prepare("SELECT payload FROM daily_news WHERE day=?").get(day) as {payload:string}|undefined;
   if(!row)return null;
   try{

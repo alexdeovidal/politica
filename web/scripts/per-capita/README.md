@@ -17,3 +17,8 @@ D="${MUNICIPAL_REFRESH_DIR:-/data/municipal-accounts-refresh}"
 python3 scripts/per-capita/national.py /dev/null "$D/per-capita-cache" --live --limit 240 --output "$D/per-capita-2025-extra.json"
 ```
 A tarefa usa um bloqueio exclusivo, limita o tráfego da API e retenta falhas depois de 24 horas. O site mantém a última coleta íntegra e também aproveita os demonstrativos de 2025 já validados pelo coletor municipal existente.
+
+## Radar de divergências (Notícias)
+O supervisor confere até oito municípios a cada 30 minutos, começando pelos dois casos já conferidos no exercício de 2025 e seguindo com prioridade de ranking e rodízio. A rotina compara o acumulado liquidado de Saúde e Educação do RREO (6º bimestre) com a DCA (I-E), sem intraorçamentárias. Só publica com duas linhas inequívocas e comparáveis quando a diferença for de pelo menos R$ 1 milhão e 20% do maior valor. Isso é um critério editorial, não uma classificação do Tesouro. Não altera o ranking. O mesmo município/exercício conserva a URL e não gera segunda notícia; uma correção da fonte atualiza a matéria. Ausências e erros não viram notícias.
+
+O feed JSON é `/api/news-feed?category=fiscal&limit=20`; para uma automação que aceita RSS use `/api/news-feed?category=fiscal&limit=20&format=rss`. O publicador externo deve deduplicar pelo ID/GUID persistente e restringir a entrega às contas do Politica007. O feed não envia mensagens por si só. Para desligar apenas o coletor, use `FISCAL_NEWS_DISABLED=1`. A opção `FISCAL_NEWS_YEAR` troca o exercício encerrado; o padrão inicial é 2025.

@@ -24,7 +24,7 @@ export default async function NewsPage(){
         <h1>Notícias que partem dos dados.</h1>
         <p>Matérias sobre candidaturas, processos eleitorais, despesas e outros registros públicos, com contexto, dados de comparação e links para conferir as fontes.</p>
       </div>
-      <div className="news-edition"><span>EDIÇÃO DE HOJE</span><strong>{dateLabel(feed.day)}</strong><small>Até 5 matérias · geradas uma vez ao dia{timeLabel(feed.generatedAt)?` · ${timeLabel(feed.generatedAt)}`:""}</small></div>
+      <div className="news-edition"><span>EDIÇÃO DE HOJE</span><strong>{dateLabel(feed.day)}</strong><small>Edição diária e novas conferências do Tesouro{timeLabel(feed.generatedAt)?` · ${timeLabel(feed.generatedAt)}`:""}</small></div>
     </section>
     <div className="news-editorial-note"><span className="news-editorial-note__dot"/><p>Os textos são montados a partir de registros identificados e links oficiais. Um processo não significa culpa; um alerta de gasto não comprova irregularidade. Leia os documentos e o contexto antes de compartilhar.</p></div>
     {feed.articles.length?<NewsArticleGrid articles={feed.articles} day={feed.day} label="Matérias de hoje"/>:<section className="news-empty">

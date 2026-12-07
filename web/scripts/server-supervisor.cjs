@@ -124,12 +124,23 @@ if (require.main === module) {
       });
     }
   };
+  let fiscalWorker;
+  const scanFiscal = () => {
+    if (stopping || fiscalWorker || process.env.FISCAL_NEWS_DISABLED === '1') return;
+    fiscalWorker = spawn(process.execPath, [path.join(__dirname, 'fiscal-news.mjs')], { stdio: 'inherit' });
+    fiscalWorker.once('error', error => console.error('[fiscal-news]', error.message));
+    fiscalWorker.once('close', () => { fiscalWorker = undefined; });
+  };
+  const firstFiscal = setTimeout(scanFiscal, 60_000).unref();
+  const fiscalInterval = setInterval(scanFiscal, 30 * 60_000).unref();
   const firstSync = setTimeout(syncMunicipality, 10_000).unref();
   const syncInterval = setInterval(syncMunicipality, 30 * 60_000).unref();
   const stop = () => {
     stopping = true;
     clearTimeout(firstSync);
     clearInterval(syncInterval);
+    clearTimeout(firstFiscal); clearInterval(fiscalInterval);
+    fiscalWorker?.kill("SIGTERM");
     for (const collector of collectors.values()) collector.kill('SIGTERM');
     void service.close();
   };

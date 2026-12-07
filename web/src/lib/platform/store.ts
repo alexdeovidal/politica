@@ -15,6 +15,8 @@ export function platformStore(){
     CREATE TABLE IF NOT EXISTS candidate_profile_access_daily(day TEXT NOT NULL,person_id INTEGER NOT NULL,views INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(day,person_id));
     CREATE INDEX IF NOT EXISTS ix_candidate_profile_access_day ON candidate_profile_access_daily(day,views DESC);
     CREATE TABLE IF NOT EXISTS daily_news(day TEXT PRIMARY KEY,payload TEXT NOT NULL,generated_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS fiscal_news(slug TEXT PRIMARY KEY,day TEXT NOT NULL,published_at TEXT NOT NULL,payload TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS ix_fiscal_news_day ON fiscal_news(day,published_at);
     CREATE TABLE IF NOT EXISTS claim(id TEXT PRIMARY KEY,person_id INTEGER NOT NULL,domain TEXT NOT NULL,secret_hash TEXT NOT NULL,created_at TEXT NOT NULL,verified_at TEXT,statement TEXT,statement_source TEXT);
     CREATE TABLE IF NOT EXISTS correction(id TEXT PRIMARY KEY,person_id INTEGER,path TEXT NOT NULL,description TEXT NOT NULL,source_url TEXT NOT NULL,created_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'recebida');
     CREATE TABLE IF NOT EXISTS sync_run(id INTEGER PRIMARY KEY,source TEXT NOT NULL,status TEXT NOT NULL,checked_at TEXT NOT NULL,changed_at TEXT,detail TEXT);
