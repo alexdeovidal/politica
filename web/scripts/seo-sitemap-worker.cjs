@@ -41,10 +41,12 @@ function run() {
       ORDER BY bucket
     `).all(batchSize).map(row => row.bucket);
     const store = platform();
+    const fiscal = store?.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='fiscal_news'").get();
     const newsYears = store ? store.prepare(`
       SELECT DISTINCT substr(day, 1, 4) AS year FROM daily_news
-      WHERE day <= ? AND length(day) = 10 AND payload <> '[]' ORDER BY year
-    `).all(today()).map(row => Number(row.year)).filter(year => Number.isInteger(year) && year >= 2000 && year <= 2100) : [];
+      WHERE day <= @today AND length(day) = 10 AND payload <> '[]'
+      ${fiscal ? 'UNION SELECT DISTINCT substr(day, 1, 4) AS year FROM fiscal_news WHERE day <= @today' : ''} ORDER BY year
+    `).all({today:today()}).map(row => Number(row.year)).filter(year => Number.isInteger(year) && year >= 2000 && year <= 2100) : [];
     return { politicianBuckets, newsYears };
   }
 
@@ -68,6 +70,9 @@ function run() {
     const store = platform();
     if (!store) return [];
     const rows = store.prepare(`SELECT day, payload FROM daily_news WHERE day >= ? AND day < ? AND day <= ? ORDER BY day`).all(`${year}-01-01`, `${year + 1}-01-01`, today());
+    const fiscal = store.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='fiscal_news'").get();
+    if (fiscal) rows.push(...store.prepare("SELECT day,json_array(json(payload)) AS payload FROM fiscal_news WHERE day >= ? AND day < ? AND day <= ?").all(`${year}-01-01`,`${year+1}-01-01`,today()));
+    const editionPaths = new Set();
     const entries = [];
     for (const row of rows) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(row.day)) continue;
@@ -75,10 +80,10 @@ function run() {
       if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== row.day) continue;
       const articles = JSON.parse(row.payload);
       if (!Array.isArray(articles)) throw new Error("Invalid archived news edition");
-      if (articles.length) entries.push({ path: `/news/${row.day}` });
+      if (articles.length&&!editionPaths.has(row.day)) { editionPaths.add(row.day); entries.push({ path: `/news/${row.day}` }); }
       for (const article of articles) {
-        if (!article || !/^p\d+(-[a-z0-9-]+)?$/.test(article.slug || "")) continue;
-        const publishedAt = Date.parse(article.publishedAt);
+        if (!article || !/^(p\d+(-[a-z0-9-]+)?|fiscal-\d{7}-\d{4})$/.test(article.slug || "")) continue;
+        const publishedAt = Date.parse(article.updatedAt??article.publishedAt);
         entries.push({ path: `/news/${row.day}/${article.slug}`, ...(Number.isFinite(publishedAt) ? { lastModified: new Date(publishedAt).toISOString() } : {}) });
       }
     }
