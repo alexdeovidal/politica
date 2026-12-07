@@ -133,6 +133,15 @@ if (require.main === module) {
   };
   const firstFiscal = setTimeout(scanFiscal, 60_000).unref();
   const fiscalInterval = setInterval(scanFiscal, 30 * 60_000).unref();
+  let socialWorker;
+  const publishFiscal=()=>{
+    if(stopping||socialWorker||process.env.FISCAL_SOCIAL_ENABLED!=="1")return;
+    socialWorker=spawn(process.execPath,[path.join(__dirname,"fiscal-social.mjs")],{stdio:"inherit"});
+    socialWorker.once("error",error=>console.error("[fiscal-social]",error.message));
+    socialWorker.once("close",()=>{socialWorker=undefined;});
+  };
+  const firstSocial=setTimeout(publishFiscal,120_000).unref();
+  const socialInterval=setInterval(publishFiscal,30*60_000).unref();
   const firstSync = setTimeout(syncMunicipality, 10_000).unref();
   const syncInterval = setInterval(syncMunicipality, 30 * 60_000).unref();
   const stop = () => {
@@ -141,6 +150,8 @@ if (require.main === module) {
     clearInterval(syncInterval);
     clearTimeout(firstFiscal); clearInterval(fiscalInterval);
     fiscalWorker?.kill("SIGTERM");
+    clearTimeout(firstSocial); clearInterval(socialInterval);
+    socialWorker?.kill("SIGTERM");
     for (const collector of collectors.values()) collector.kill('SIGTERM');
     void service.close();
   };
